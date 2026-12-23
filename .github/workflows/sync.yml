@@ -1,0 +1,95 @@
+name: Sync cask
+
+# The cask is generated from the release assets of shadeyang/dsh-companion, so
+# it always points at a published archive with the checksum the release
+# published. The schedule keeps the tap current without any secret; the
+# repository_dispatch event lets the main repository trigger an instant sync.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  repository_dispatch:
+    types: [dsh-companion-release]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find the latest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/shadeyang/dsh-companion/releases/latest \
+            | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'])")
+          version="${tag#v}"
+          case "$version" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::Unexpected tag $tag"; exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Download the published checksum
+        id: sums
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          file="DSH-Companion-$VERSION-arm64.zip.sha256"
+          curl -fsSL -o "$RUNNER_TEMP/$file" \
+            "https://github.com/shadeyang/dsh-companion/releases/download/v$VERSION/$file"
+          sha=$(cut -d' ' -f1 "$RUNNER_TEMP/$file" | tr -d '[:space:]')
+          case "$sha" in
+            [a-f0-9][a-f0-9]*) ;;
+            *) echo "::error::Unexpected checksum $sha"; exit 1 ;;
+          esac
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+
+      # The generator lives in the application repository, so the tap never
+      # keeps a second copy of the cask template.
+      - name: Render the cask
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          SHA256: ${{ steps.sums.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/shadeyang/dsh-companion"
+          if ! curl -fsSL "$base/v$VERSION/scripts/homebrew-cask.mjs" -o cask.mjs; then
+            curl -fsSL "$base/main/scripts/homebrew-cask.mjs" -o cask.mjs
+          fi
+          node cask.mjs "$VERSION" "$SHA256" > Casks/dsh-companion.rb
+          cat Casks/dsh-companion.rb
+
+      - name: Commit the update
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- Casks/dsh-companion.rb; then
+            echo "The cask already matches release $VERSION."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/dsh-companion.rb
+          git commit -m "Update dsh-companion to $VERSION"
+          git push
+          {
+            echo "### Cask updated"
+            echo ""
+            echo "\`dsh-companion $VERSION\` — \`brew install --cask shadeyang/homebrew-dsh-companion/dsh-companion\`"
+          } >> "$GITHUB_STEP_SUMMARY"
