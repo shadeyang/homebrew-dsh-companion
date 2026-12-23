@@ -63,13 +63,23 @@ jobs:
       # keeps a second copy of the cask template.
       - name: Render the cask
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.release.outputs.version }}
           SHA256: ${{ steps.sums.outputs.sha256 }}
         run: |
           set -euo pipefail
-          base="https://raw.githubusercontent.com/shadeyang/dsh-companion"
-          if ! curl -fsSL "$base/v$VERSION/scripts/homebrew-cask.mjs" -o cask.mjs; then
-            curl -fsSL "$base/main/scripts/homebrew-cask.mjs" -o cask.mjs
+          fetch() {
+            curl -fsSL \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/shadeyang/dsh-companion/contents/scripts/homebrew-cask.mjs?ref=$1" \
+              | jq -r .content | base64 -d > "$2"
+          }
+          if ! fetch "v$VERSION" cask.mjs; then
+            if ! fetch main cask.mjs; then
+              echo "::error::scripts/homebrew-cask.mjs is missing from v$VERSION and main. Publish the application repository before the tap can sync."
+              exit 1
+            fi
           fi
           node cask.mjs "$VERSION" "$SHA256" > Casks/dsh-companion.rb
           cat Casks/dsh-companion.rb
