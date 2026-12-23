@@ -2,14 +2,14 @@ cask "dsh-companion" do
   version "3.7.8"
   sha256 "ee38e85e810303515b87518c96b819bc177c1cfb171b09c13cfdb1dda5bd8e28"
 
-  url "https://github.com/shadeyang/dsh-companion/releases/download/v3.7.8/DSH-Companion-3.7.8-arm64.zip"
+  url "https://github.com/shadeyang/dsh-companion/releases/download/v#{version}/DSH-Companion-#{version}-arm64.zip"
   name "DSH Companion"
   desc "Live2D desktop pet client for DeepSeek Harness"
   homepage "https://github.com/shadeyang/dsh-companion"
 
   app "DSH Companion.app"
 
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   caveats <<~EOS
     需要先安装并登录 DeepSeek Harness 桌面端，本 cask 不包含 DSH。
