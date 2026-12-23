@@ -8,14 +8,11 @@
 
 ```sh
 brew tap shadeyang/homebrew-dsh-companion
-brew install --cask shadeyang/homebrew-dsh-companion/dsh-companion
+brew trust shadeyang/dsh-companion
+brew install --cask shadeyang/dsh-companion/dsh-companion
 ```
 
-也可以在一次命令里完成：
-
-```sh
-brew install --cask shadeyang/homebrew-dsh-companion/dsh-companion
-```
+`brew trust` 是 Homebrew 7 及以上对第三方 tap 的要求；更早的版本没有这一步，直接安装即可。信任只针对这一个 tap。
 
 更新：
 
