@@ -1,6 +1,6 @@
 cask "dsh-companion" do
-  version "3.7.9"
-  sha256 "21133d0d896e8c95ae9b69c23065ce603a16342357a54aab459fc797cee203b9"
+  version "3.8.0"
+  sha256 "2761dcbdbda19d08be5ff71b73abb8fc132b048a34c207c1eaea0ef65ce516dc"
 
   url "https://github.com/shadeyang/dsh-companion/releases/download/v#{version}/DSH-Companion-#{version}-arm64.zip"
   name "DSH Companion"
